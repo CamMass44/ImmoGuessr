@@ -1,0 +1,272 @@
+[
+  {
+    "id": "s1",
+    "price": 459000,
+    "lat": 48.8566,
+    "lon": 2.3522,
+    "city": "Paris 11e",
+    "postalCode": "75011",
+    "surface": 42,
+    "rooms": 2,
+    "type": "Appartement",
+    "description": "Charmant 2 pièces au coeur du 11e, proche Bastille. Parquet, moulures, lumineux, dernier étage avec ascenseur.",
+    "photos": [
+      "https://picsum.photos/seed/immo1a/900/600",
+      "https://picsum.photos/seed/immo1b/900/600",
+      "https://picsum.photos/seed/immo1c/900/600"
+    ],
+    "sourceUrl": "https://example.com/annonce/s1"
+  },
+  {
+    "id": "s2",
+    "price": 245000,
+    "lat": 45.7640,
+    "lon": 4.8357,
+    "city": "Lyon 7e",
+    "postalCode": "69007",
+    "surface": 58,
+    "rooms": 3,
+    "type": "Appartement",
+    "description": "T3 rénové quartier Guillotière, proche métro. Cuisine équipée, balcon, cave. Idéal premier achat ou investissement.",
+    "photos": [
+      "https://picsum.photos/seed/immo2a/900/600",
+      "https://picsum.photos/seed/immo2b/900/600",
+      "https://picsum.photos/seed/immo2c/900/600"
+    ],
+    "sourceUrl": "https://example.com/annonce/s2"
+  },
+  {
+    "id": "s3",
+    "price": 189000,
+    "lat": 43.2965,
+    "lon": 5.3698,
+    "city": "Marseille 8e",
+    "postalCode": "13008",
+    "surface": 65,
+    "rooms": 3,
+    "type": "Appartement",
+    "description": "T3 lumineux proche plages du Prado, vue dégagée, terrasse de 8 m². Résidence sécurisée avec piscine.",
+    "photos": [
+      "https://picsum.photos/seed/immo3a/900/600",
+      "https://picsum.photos/seed/immo3b/900/600",
+      "https://picsum.photos/seed/immo3c/900/600"
+    ],
+    "sourceUrl": "https://example.com/annonce/s3"
+  },
+  {
+    "id": "s4",
+    "price": 372000,
+    "lat": 44.8378,
+    "lon": -0.5792,
+    "city": "Bordeaux",
+    "postalCode": "33000",
+    "surface": 90,
+    "rooms": 4,
+    "type": "Maison",
+    "description": "Échoppe bordelaise rénovée avec jardin, 3 chambres, proche tramway. Pierre apparente, cheminée d'origine.",
+    "photos": [
+      "https://picsum.photos/seed/immo4a/900/600",
+      "https://picsum.photos/seed/immo4b/900/600",
+      "https://picsum.photos/seed/immo4c/900/600"
+    ],
+    "sourceUrl": "https://example.com/annonce/s4"
+  },
+  {
+    "id": "s5",
+    "price": 156000,
+    "lat": 50.6292,
+    "lon": 3.0573,
+    "city": "Lille",
+    "postalCode": "59000",
+    "surface": 48,
+    "rooms": 2,
+    "type": "Appartement",
+    "description": "Joli T2 dans le Vieux-Lille, poutres apparentes, proche commerces et gares. Faibles charges.",
+    "photos": [
+      "https://picsum.photos/seed/immo5a/900/600",
+      "https://picsum.photos/seed/immo5b/900/600",
+      "https://picsum.photos/seed/immo5c/900/600"
+    ],
+    "sourceUrl": "https://example.com/annonce/s5"
+  },
+  {
+    "id": "s6",
+    "price": 298000,
+    "lat": 47.2184,
+    "lon": -1.5536,
+    "city": "Nantes",
+    "postalCode": "44000",
+    "surface": 75,
+    "rooms": 4,
+    "type": "Appartement",
+    "description": "T4 familial proche Erdre, balcon, parking. Quartier calme et recherché, écoles à proximité.",
+    "photos": [
+      "https://picsum.photos/seed/immo6a/900/600",
+      "https://picsum.photos/seed/immo6b/900/600",
+      "https://picsum.photos/seed/immo6c/900/600"
+    ],
+    "sourceUrl": "https://example.com/annonce/s6"
+  },
+  {
+    "id": "s7",
+    "price": 264000,
+    "lat": 43.6047,
+    "lon": 1.4442,
+    "city": "Toulouse",
+    "postalCode": "31000",
+    "surface": 70,
+    "rooms": 3,
+    "type": "Appartement",
+    "description": "T3 en brique toulousaine, centre historique, hauts plafonds. Proche Capitole et métro.",
+    "photos": [
+      "https://picsum.photos/seed/immo7a/900/600",
+      "https://picsum.photos/seed/immo7b/900/600",
+      "https://picsum.photos/seed/immo7c/900/600"
+    ],
+    "sourceUrl": "https://example.com/annonce/s7"
+  },
+  {
+    "id": "s8",
+    "price": 215000,
+    "lat": 48.5734,
+    "lon": 7.7521,
+    "city": "Strasbourg",
+    "postalCode": "67000",
+    "surface": 62,
+    "rooms": 3,
+    "type": "Appartement",
+    "description": "T3 secteur Krutenau, proche universités et tram. Cuisine ouverte, double vitrage, cave.",
+    "photos": [
+      "https://picsum.photos/seed/immo8a/900/600",
+      "https://picsum.photos/seed/immo8b/900/600",
+      "https://picsum.photos/seed/immo8c/900/600"
+    ],
+    "sourceUrl": "https://example.com/annonce/s8"
+  },
+  {
+    "id": "s9",
+    "price": 525000,
+    "lat": 43.7102,
+    "lon": 7.2620,
+    "city": "Nice",
+    "postalCode": "06000",
+    "surface": 80,
+    "rooms": 3,
+    "type": "Appartement",
+    "description": "T3 vue mer proche Promenade des Anglais, terrasse, prestations haut de gamme. Résidence avec gardien.",
+    "photos": [
+      "https://picsum.photos/seed/immo9a/900/600",
+      "https://picsum.photos/seed/immo9b/900/600",
+      "https://picsum.photos/seed/immo9c/900/600"
+    ],
+    "sourceUrl": "https://example.com/annonce/s9"
+  },
+  {
+    "id": "s10",
+    "price": 232000,
+    "lat": 48.1173,
+    "lon": -1.6778,
+    "city": "Rennes",
+    "postalCode": "35000",
+    "surface": 68,
+    "rooms": 3,
+    "type": "Appartement",
+    "description": "T3 proche centre et métro, balcon, lumineux. Quartier dynamique, idéal investissement étudiant.",
+    "photos": [
+      "https://picsum.photos/seed/immo10a/900/600",
+      "https://picsum.photos/seed/immo10b/900/600",
+      "https://picsum.photos/seed/immo10c/900/600"
+    ],
+    "sourceUrl": "https://example.com/annonce/s10"
+  },
+  {
+    "id": "s11",
+    "price": 134000,
+    "lat": 45.1667,
+    "lon": 0.7167,
+    "city": "Périgueux",
+    "postalCode": "24000",
+    "surface": 95,
+    "rooms": 5,
+    "type": "Maison",
+    "description": "Maison de bourg en pierre, 4 chambres, jardinet. À rafraîchir, beau potentiel, proche commodités.",
+    "photos": [
+      "https://picsum.photos/seed/immo11a/900/600",
+      "https://picsum.photos/seed/immo11b/900/600",
+      "https://picsum.photos/seed/immo11c/900/600"
+    ],
+    "sourceUrl": "https://example.com/annonce/s11"
+  },
+  {
+    "id": "s12",
+    "price": 612000,
+    "lat": 45.8992,
+    "lon": 6.1294,
+    "city": "Annecy",
+    "postalCode": "74000",
+    "surface": 88,
+    "rooms": 4,
+    "type": "Appartement",
+    "description": "T4 proche lac et vieille ville, balcon avec vue montagne, garage. Secteur très prisé.",
+    "photos": [
+      "https://picsum.photos/seed/immo12a/900/600",
+      "https://picsum.photos/seed/immo12b/900/600",
+      "https://picsum.photos/seed/immo12c/900/600"
+    ],
+    "sourceUrl": "https://example.com/annonce/s12"
+  },
+  {
+    "id": "s13",
+    "price": 278000,
+    "lat": 43.6108,
+    "lon": 3.8767,
+    "city": "Montpellier",
+    "postalCode": "34000",
+    "surface": 72,
+    "rooms": 3,
+    "type": "Appartement",
+    "description": "T3 quartier Antigone, terrasse, garage. Proche tram et centre. Résidence récente bien entretenue.",
+    "photos": [
+      "https://picsum.photos/seed/immo13a/900/600",
+      "https://picsum.photos/seed/immo13b/900/600",
+      "https://picsum.photos/seed/immo13c/900/600"
+    ],
+    "sourceUrl": "https://example.com/annonce/s13"
+  },
+  {
+    "id": "s14",
+    "price": 119000,
+    "lat": 49.4944,
+    "lon": 0.1079,
+    "city": "Le Havre",
+    "postalCode": "76600",
+    "surface": 55,
+    "rooms": 3,
+    "type": "Appartement",
+    "description": "T3 style Perret classé UNESCO, lumineux, vue dégagée. Proche plage et centre reconstruit.",
+    "photos": [
+      "https://picsum.photos/seed/immo14a/900/600",
+      "https://picsum.photos/seed/immo14b/900/600",
+      "https://picsum.photos/seed/immo14c/900/600"
+    ],
+    "sourceUrl": "https://example.com/annonce/s14"
+  },
+  {
+    "id": "s15",
+    "price": 198000,
+    "lat": 49.2583,
+    "lon": 4.0317,
+    "city": "Reims",
+    "postalCode": "51100",
+    "surface": 82,
+    "rooms": 4,
+    "type": "Maison",
+    "description": "Maison de ville 3 chambres avec cour, proche cathédrale et gare TGV. Combles aménageables.",
+    "photos": [
+      "https://picsum.photos/seed/immo15a/900/600",
+      "https://picsum.photos/seed/immo15b/900/600",
+      "https://picsum.photos/seed/immo15c/900/600"
+    ],
+    "sourceUrl": "https://example.com/annonce/s15"
+  }
+]

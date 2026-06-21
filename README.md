@@ -1,0 +1,135 @@
+# ImmoGuessr
+
+Jeu multijoueur en ligne : **devine le prix de vente d'annonces immobilières françaises**.
+Inspiré de RentGuessr. On rejoint une **session privée avec un code**, on observe une annonce
+(photos + position sur une carte de France + caractéristiques + texte optionnel), on estime le
+prix, puis révélation et **classement** au plus précis.
+
+## Lancer en local
+
+```bash
+cd immoguessr
+npm install
+npm start
+```
+
+Ouvre http://localhost:3000 dans deux onglets pour tester à plusieurs.
+Le jeu fonctionne immédiatement avec un **jeu de données d'exemple** (`data/listings.sample.json`),
+sans aucune clé d'API.
+
+Pour jouer avec de **vraies annonces avec photos** (gratuit, aucune clé) :
+
+```bash
+npm run fetch   # collecte ~200 annonces Bien'ici -> data/listings.json
+npm start
+```
+
+## Source des données (cache local)
+
+Le moteur lit **toujours** un pool local normalisé :
+
+- `data/listings.json` si présent (vraies annonces — non commité, dans `.gitignore`)
+- sinon `data/listings.sample.json` (seed d'exemple, images placeholder)
+
+Chaque annonce respecte ce **schéma normalisé** :
+
+```json
+{ "id": "...", "price": 250000, "lat": 48.85, "lon": 2.35,
+  "city": "Paris 11e", "postalCode": "75011", "surface": 42, "rooms": 2,
+  "type": "Appartement", "description": "...", "photos": ["url", "..."],
+  "sourceUrl": "https://..." }
+```
+
+### Remplir le pool (`npm run fetch`)
+
+Le provider se choisit avec la variable `PROVIDER` (voir `.env.example`).
+
+**Bien'ici (défaut) — vraies annonces AVEC photos, gratuit, sans clé.**
+Utilise l'endpoint JSON public du front de bienici.com.
+
+```bash
+npm run fetch                 # ~200 annonces (photos, prix, géo, description)
+```
+
+- Contient : prix affiché, photos (`file.bienici.com`), lat/lon (position
+  approximative `blurInfo`), surface, pièces, type, ville, CP, description.
+- Ne garde que les **Appartement/Maison** (exclut programmes neufs/parkings/terrains)
+  et les annonces avec photo + position.
+- Réglages : `BIENICI_PAGES`, `BIENICI_PER_PAGE`, `FETCH_LIMIT`.
+- ⚠️ **CGU** : ce endpoint n'est pas une API publique documentée. Usage
+  **personnel / non commercial**, **faible volume**, **mis en cache** (le jeu ne
+  l'appelle jamais en partie). Voir l'avertissement en tête de
+  `server/providers/bienici.js`. Pour un usage commercial/à fort volume,
+  privilégie une API sous licence (ex. Melo) ou DVF.
+
+**DVF — open data officiel, gratuit, sans clé, mais SANS photos.**
+Source : fichiers `geo-dvf` de data.gouv.fr (vraies **ventes** géolocalisées).
+
+```bash
+npm run fetch            # ~200 ventes réelles réparties sur 21 communes
+```
+
+- Contient : prix de vente, lat/lon, surface, pièces, type, adresse, commune, CP.
+- ⚠️ **Pas de photos d'annonce** : DVF n'en fournit pas. On illustre chaque bien
+  par une **carte statique Wikimedia** du lieu exact (image réelle, libre). Le
+  client tolère l'absence ou l'échec de chargement d'une image.
+- ⚠️ DVF **ne couvre pas** le Bas-Rhin (67), le Haut-Rhin (68) ni la Moselle (57)
+  — livre foncier Alsace-Moselle. Ces communes renvoient 404 (ignorées proprement).
+- Réglages : `DVF_YEAR`, `DVF_PER_COMMUNE`, `FETCH_LIMIT`. Communes dans
+  `server/providers/dvf.js` (`COMMUNES`).
+
+**Melo (optionnel) — pour de vraies photos d'annonce + prix affiché.**
+
+```bash
+PROVIDER=melo npm run fetch   # nécessite MELO_API_KEY
+```
+
+`server/providers/melo.js` est encore un **stub** : l'API Melo n'a pas pu être
+vérifiée (endpoints, tier gratuit, format). À activer une fois la doc confirmée.
+
+> La source est **enfichable** : le moteur de jeu ne dépend que du schéma normalisé.
+> Pour ajouter un fournisseur, écris un module dans `server/providers/` et
+> branche-le dans `scripts/fetch-listings.js` — aucun autre fichier à toucher.
+
+## Architecture
+
+```
+server/
+  index.js          serveur HTTP + Socket.io + static + /healthz
+  rooms.js          salons (code, lobby, rejoin par token, hôte, TTL), boucle serveur
+  game.js           flux de manche : round -> reveal -> classement, scoring
+  listings.js       chargement du pool + vue « manche » (sans prix, anti-triche)
+  providers/bienici.js fournisseur Bien'ici (vraies annonces + photos) — défaut
+  providers/dvf.js     fournisseur DVF (open data, sans photos) — actif
+  providers/melo.js    fournisseur Melo (normalise vers le schéma) — stub
+scripts/
+  fetch-listings.js    remplit data/listings.json (PROVIDER=bienici|dvf|melo)
+client/
+  index.html        écrans home / lobby / jeu / fin (carte Leaflet via CDN)
+  js/state.js       état global + helpers (format €, curseur log)
+  js/net.js         couche Socket.io + reconnexion
+  js/ui.js          rendu, carrousel, carte, classements
+  js/game.js        câblage des contrôles + minuteur
+  style.css
+data/
+  listings.sample.json  seed d'exemple
+```
+
+### Scoring
+
+Erreur relative `e = |estimation − prix| / prix`, points `= round(5000 · e^(−6·e))` :
+estimation parfaite ≈ 5000, ±10 % ≈ 2700, ±50 % ≈ 250, pas d'estimation = 0. Cumulé sur la partie.
+
+## Anti-triche
+
+Pendant la phase d'estimation, le serveur envoie l'annonce **sans le prix ni l'URL source**
+(`listings.publicView`). Ils ne sont révélés qu'à la phase `reveal`.
+
+## Déploiement (Render)
+
+- Type : **Web Service** Node, racine du service = `immoguessr/`.
+- Build : `npm install && npm run fetch` (génère `data/listings.json` avec de
+  vraies annonces ; sans ça, le seed d'exemple est utilisé). Start : `npm start`.
+- Variables d'env : `PORT` (fourni par Render), éventuellement `PROVIDER`
+  (`bienici` par défaut), `FETCH_LIMIT`. `MELO_API_KEY` seulement si `PROVIDER=melo`.
+- Health check : `/healthz`. Pool courant visible sur `/api/pool`.

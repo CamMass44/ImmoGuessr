@@ -1,0 +1,19 @@
+{
+  "name": "immoguessr",
+  "version": "1.0.0",
+  "description": "Jeu multijoueur : devine le prix d'annonces immobilières françaises en session privée (type RentGuessr).",
+  "private": true,
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "fetch": "node scripts/fetch-listings.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "socket.io": "^4.7.5"
+  }
+}

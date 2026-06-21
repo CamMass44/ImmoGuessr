@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0f172a">
+  <title>ImmoGuessr — devine le prix de l'immobilier en France</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ACCUEIL -->
+  <section id="screen-home" class="screen">
+    <div class="bg-grad"></div>
+    <h1 class="logo">IMMO<span>GUESSR</span></h1>
+    <p class="tagline">Devine le prix des annonces immobilières françaises. Le plus précis gagne.</p>
+    <div class="card home-card">
+      <input id="home-name" maxlength="16" placeholder="Ton pseudo" autocomplete="off">
+      <button id="btn-create" class="btn primary big">🏠 Créer un salon</button>
+      <div class="sep"><span>ou rejoindre</span></div>
+      <div class="row">
+        <input id="home-code" maxlength="4" placeholder="CODE" autocomplete="off" class="code-input">
+        <button id="btn-join" class="btn">Rejoindre</button>
+      </div>
+      <p class="hint">1 à 12 joueurs · navigateur · mobile &amp; PC · aucune installation</p>
+    </div>
+  </section>
+
+  <!-- SALON -->
+  <section id="screen-lobby" class="screen hidden">
+    <div class="bg-grad"></div>
+    <div class="lobby-wrap">
+      <div class="card lobby-main">
+        <h2>Salon <span id="lobby-code" class="room-code"></span></h2>
+        <button id="btn-copy" class="btn small">🔗 Copier le lien d'invitation</button>
+        <h3>Joueurs <span id="lobby-count"></span></h3>
+        <div id="lobby-players" class="players-list"></div>
+        <div class="lobby-actions">
+          <button id="btn-start" class="btn primary big">▶ Lancer la partie</button>
+          <button id="btn-leave" class="btn small danger">Quitter</button>
+        </div>
+        <p id="lobby-status" class="hint"></p>
+      </div>
+      <div class="card lobby-settings">
+        <h3>⚙️ Paramètres <span class="hint" id="settings-who"></span></h3>
+        <label>Nombre de manches <input type="number" id="set-rounds" min="1" max="15"></label>
+        <label>Temps d'estimation (s) <input type="number" id="set-guessTime" min="10" max="120"></label>
+        <label>Temps de révélation (s) <input type="number" id="set-revealTime" min="5" max="30"></label>
+        <label class="check"><input type="checkbox" id="set-showDescription"> Afficher le texte de l'annonce</label>
+        <p class="hint">Seul l'hôte peut modifier les paramètres.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- JEU (manche + révélation) -->
+  <section id="screen-game" class="screen hidden">
+    <header id="game-top">
+      <span id="round-label">Manche 1/5</span>
+      <div id="timer-wrap"><div id="timer-bar"></div><span id="timer-text"></span></div>
+      <button id="btn-board" class="btn small">🏆 Classement</button>
+    </header>
+
+    <div id="game-main">
+      <div class="panel media">
+        <div id="carousel">
+          <img id="photo" alt="Photo de l'annonce">
+          <div id="no-photo" class="hidden"></div>
+          <button id="ph-prev" class="ph-nav">‹</button>
+          <button id="ph-next" class="ph-nav">›</button>
+          <span id="ph-count" class="ph-count"></span>
+        </div>
+        <div id="listing-info">
+          <div id="li-tags"></div>
+          <p id="li-desc" class="hint"></p>
+        </div>
+      </div>
+
+      <div class="panel side">
+        <div id="map"></div>
+        <div id="guess-box">
+          <label for="guess-input">Ton estimation du prix de vente</label>
+          <div class="guess-row">
+            <input id="guess-input" type="text" inputmode="numeric" placeholder="ex : 250 000">
+            <span class="euro">€</span>
+          </div>
+          <input id="guess-slider" type="range" min="0" max="1000" value="500">
+          <div class="slider-scale"><span>10 k€</span><span>3 M€</span></div>
+          <button id="btn-guess" class="btn primary big">✓ Valider mon estimation</button>
+          <p id="guess-status" class="hint"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Panneau de révélation -->
+    <div id="reveal" class="overlay hidden">
+      <div class="card reveal-box">
+        <h2>Prix réel : <span id="rv-price"></span></h2>
+        <p id="rv-loc" class="hint"></p>
+        <div id="rv-results"></div>
+        <a id="rv-source" class="hint" href="#" target="_blank" rel="noopener">Voir l'annonce ↗</a>
+        <p id="rv-next" class="hint"></p>
+      </div>
+    </div>
+
+    <!-- Classement (superposition) -->
+    <div id="board" class="overlay hidden">
+      <div class="card board-box">
+        <h2>🏆 Classement</h2>
+        <div id="board-list"></div>
+        <button id="board-close" class="btn small">Fermer</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- FIN -->
+  <section id="screen-end" class="screen hidden">
+    <div class="bg-grad"></div>
+    <div class="card end-card">
+      <h1>🏁 Partie terminée</h1>
+      <div id="end-podium"></div>
+      <div id="end-ranking"></div>
+      <button id="btn-again" class="btn primary big hidden">↻ Rejouer</button>
+      <button id="btn-end-leave" class="btn small">Quitter</button>
+      <p id="end-wait" class="hint hidden">En attente de l'hôte pour relancer…</p>
+    </div>
+  </section>
+
+  <div id="toast"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="js/state.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/net.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
