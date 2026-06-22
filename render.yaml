@@ -1,0 +1,16 @@
+# Blueprint Render — déploiement en un clic d'ImmoGuessr.
+# Sur render.com : New > Blueprint, puis sélectionne ce dépôt.
+services:
+  - type: web
+    name: immoguessr
+    runtime: node
+    plan: free
+    # Le pool data/listings.json est commité (snapshot de 200 annonces),
+    # donc le build n'a pas besoin de scraper : install seul = build fiable.
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
