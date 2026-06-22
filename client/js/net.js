@@ -39,7 +39,12 @@ window.Net = (() => {
         .sort((a, b) => b.score - a.score);
       UI.endScreen({ ranking });
     }
-    // round / reveal : le contenu est piloté par round:start / round:reveal / resync
+    else if (d.phase === 'round' || d.phase === 'reveal') {
+      // garde la barre de scores à jour (gains, joueurs partis/déconnectés)
+      UI.renderScoreboard();
+    }
+    // round / reveal : le contenu (annonce, révélation) est piloté par
+    // round:start / round:reveal / resync
   }
 
   function connect() {

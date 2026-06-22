@@ -4,6 +4,7 @@ window.UI = (() => {
 
   let map = null;
   let marker = null;
+  let roundDeltas = null;   // playerId -> points gagnés à la manche révélée (badges +X)
 
   function show(name) {
     for (const s of document.querySelectorAll('.screen')) s.classList.add('hidden');
@@ -53,6 +54,8 @@ window.UI = (() => {
     App.settings.showDescription = d.showDescription;
 
     $('round-label').textContent = `Manche ${d.index + 1}/${d.total}`;
+    roundDeltas = null;        // nouvelle manche : plus de badges de gain
+    renderScoreboard();
     updatePhoto();
     renderInfo();
     resetGuessBox();
@@ -160,6 +163,17 @@ window.UI = (() => {
   /* ---- Révélation ---- */
 
   function reveal(d) {
+    // met à jour les scores cumulés connus + prépare les badges « +points »
+    if (Array.isArray(d.leaderboard)) {
+      for (const e of d.leaderboard) {
+        const p = App.players.get(e.playerId);
+        if (p) p.score = e.score;
+      }
+    }
+    roundDeltas = {};
+    for (const r of d.results) if (r.points > 0) roundDeltas[r.playerId] = r.points;
+    renderScoreboard();
+
     $('rv-price').textContent = fmtEur(d.price);
     $('rv-loc').textContent = [d.city, d.postalCode].filter(Boolean).join(' · ');
     $('rv-results').innerHTML = d.results.map((r) => {
@@ -182,6 +196,31 @@ window.UI = (() => {
     $('reveal').classList.remove('hidden');
 
     if (map) setMarker(d.lat, d.lon, `💶 ${fmtEur(d.price)}<br>${esc(d.city || '')}`, 7);
+  }
+
+  /* ---- Barre de scores en direct ---- */
+
+  /* Toujours visible pendant la partie : classement compact, trié, « toi »
+     surligné, médailles pour le podium, badge +points à la révélation. */
+  function renderScoreboard() {
+    const el = $('scoreboard');
+    if (!el) return;
+    const list = [...App.players.values()].sort((a, b) => (b.score || 0) - (a.score || 0));
+    const medals = ['🥇', '🥈', '🥉'];
+    el.innerHTML = list.map((p, i) => {
+      const me = p.id === App.you ? ' me' : '';
+      const off = p.connected ? '' : ' off';
+      const rank = medals[i] || (i + 1);
+      const d = roundDeltas && roundDeltas[p.id];
+      const delta = d ? `<span class="sb-delta">+${d}</span>` : '';
+      return `<div class="sb-chip${me}${off}">
+        <span class="sb-rank">${rank}</span>
+        <span class="dot" style="background:${p.color}"></span>
+        <span class="sb-name">${esc(p.name)}</span>
+        <span class="sb-score">${p.score || 0}</span>
+        ${delta}
+      </div>`;
+    }).join('');
   }
 
   /* ---- Classement ---- */
@@ -231,6 +270,6 @@ window.UI = (() => {
   return {
     show, refreshLobby, syncSettings,
     startRound, renderInfo, updatePhoto, setGuessSubmitted, roundProgress, updateTimer,
-    reveal, openBoard, closeBoard, endScreen, ensureMap
+    reveal, openBoard, closeBoard, renderScoreboard, endScreen, ensureMap
   };
 })();
