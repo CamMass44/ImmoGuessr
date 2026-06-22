@@ -20,7 +20,7 @@ sans aucune clé d'API.
 Pour jouer avec de **vraies annonces avec photos** (gratuit, aucune clé) :
 
 ```bash
-npm run fetch   # collecte ~200 annonces Bien'ici -> data/listings.json
+npm run fetch   # collecte ~400 annonces Bien'ici (photos + DPE) -> data/listings.json
 npm start
 ```
 
@@ -36,26 +36,38 @@ Chaque annonce respecte ce **schéma normalisé** :
 ```json
 { "id": "...", "price": 250000, "lat": 48.85, "lon": 2.35,
   "city": "Paris 11e", "postalCode": "75011", "surface": 42, "rooms": 2,
-  "type": "Appartement", "description": "...", "photos": ["url", "..."],
-  "sourceUrl": "https://..." }
+  "type": "Appartement", "dpe": "C", "ges": "B", "energyValue": 150,
+  "description": "...", "photos": ["url", "..."], "sourceUrl": "https://..." }
 ```
+
+`dpe` (classe énergie A–G), `ges` et `energyValue` (kWh/m²/an) sont **optionnels** :
+fournis par Bien'ici, absents de DVF. Le DPE est affiché en jeu (badge coloré)
+quand il est disponible.
 
 ### Remplir le pool (`npm run fetch`)
 
 Le provider se choisit avec la variable `PROVIDER` (voir `.env.example`).
 
-**Bien'ici (défaut) — vraies annonces AVEC photos, gratuit, sans clé.**
-Utilise l'endpoint JSON public du front de bienici.com.
+**Bien'ici (défaut) — vraies annonces AVEC photos + DPE, gratuit, sans clé.**
+Utilise les endpoints JSON publics du front de bienici.com.
 
 ```bash
-npm run fetch                 # ~200 annonces (photos, prix, géo, description)
+npm run fetch                 # ~400 annonces (photos, prix, géo, DPE, description)
 ```
 
 - Contient : prix affiché, photos (`file.bienici.com`), lat/lon (position
-  approximative `blurInfo`), surface, pièces, type, ville, CP, description.
+  approximative `blurInfo`), surface, pièces, type, ville, CP, **DPE**
+  (`energyClassification`), GES, conso kWh, description.
 - Ne garde que les **Appartement/Maison** (exclut programmes neufs/parkings/terrains)
   et les annonces avec photo + position.
-- Réglages : `BIENICI_PAGES`, `BIENICI_PER_PAGE`, `FETCH_LIMIT`.
+- **Collecte ville par ville** : résout chaque ville en zone via `suggest.json`
+  (`zoneIdsByTypes.zoneIds`) puis pagine la zone. Ça donne un pool
+  géographiquement varié — sinon la recherche « France » par pertinence renvoie
+  ~50 % d'annonces franciliennes. Liste des villes dans `scripts/fetch-listings.js`.
+- **Plafond Île-de-France** : la part des départements 75/77/78/91/92/93/94/95 est
+  ramenée sous `IDF_MAX_RATIO` (défaut **0.30**, soit 30 %).
+- Réglages : `FETCH_LIMIT` (cible, défaut 400), `IDF_MAX_RATIO`,
+  `BIENICI_PAGES_PER_ZONE` (défaut 2), `BIENICI_PER_PAGE`.
 - ⚠️ **CGU** : ce endpoint n'est pas une API publique documentée. Usage
   **personnel / non commercial**, **faible volume**, **mis en cache** (le jeu ne
   l'appelle jamais en partie). Voir l'avertissement en tête de

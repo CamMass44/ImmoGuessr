@@ -76,6 +76,8 @@ function publicView(l) {
     surface: l.surface || null,
     rooms: l.rooms || null,
     type: l.type || '',
+    dpe: l.dpe || null,                 // classe énergie A–G (aide à estimer, pas le prix)
+    energyValue: l.energyValue || null, // consommation kWh/m²/an (si dispo)
     description: l.description || '',
     photos: Array.isArray(l.photos) ? l.photos.slice() : []
   };

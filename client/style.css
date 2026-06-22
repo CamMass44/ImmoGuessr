@@ -163,6 +163,23 @@ input:focus { outline: 2px solid var(--accent); }
 .tag { background: var(--card2); border: 1px solid var(--border); padding: 5px 11px; border-radius: 20px; font-size: 13px; font-weight: 600; }
 #li-desc { margin: 4px 0 0; line-height: 1.4; }
 
+/* Badge DPE (étiquette énergie) — couleurs officielles A→G */
+.dpe-badge { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; }
+.dpe-badge .dpe-label { color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .5px; }
+.dpe-grade {
+  display: inline-flex; align-items: baseline; gap: 5px;
+  font-weight: 800; font-size: 15px; line-height: 1;
+  padding: 6px 12px; border-radius: 8px; color: #fff;
+}
+.dpe-grade .dpe-kwh { font-size: 11px; font-weight: 600; opacity: .9; }
+.dpe-A { background: #319a4f; }
+.dpe-B { background: #5fb14b; }
+.dpe-C { background: #b6d335; color: #1a2e00; }
+.dpe-D { background: #f7e500; color: #2e2a00; }
+.dpe-E { background: #f5b13d; color: #2e1c00; }
+.dpe-F { background: #ec6c34; }
+.dpe-G { background: #e0322f; }
+
 /* Carte */
 #map { height: 280px; border-radius: var(--radius); border: 1px solid var(--border); }
 

@@ -74,6 +74,20 @@ window.UI = (() => {
     if (l.surface) tags.push(`${l.surface} m²`);
     if (l.city) tags.push('📍 ' + l.city);
     $('li-tags').innerHTML = tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('');
+
+    // Badge DPE (classe énergie), affiché clairement quand disponible
+    const dpeEl = $('li-dpe');
+    const dpe = l.dpe && /^[A-G]$/.test(l.dpe) ? l.dpe : null;
+    if (dpe) {
+      const kwh = l.energyValue ? `<span class="dpe-kwh">${l.energyValue} kWh/m²/an</span>` : '';
+      dpeEl.innerHTML = `<span class="dpe-label">DPE</span>`
+        + `<span class="dpe-grade dpe-${dpe}">${dpe}${kwh}</span>`;
+      dpeEl.classList.remove('hidden');
+    } else {
+      dpeEl.innerHTML = '';
+      dpeEl.classList.add('hidden');
+    }
+
     const showDesc = App.settings.showDescription && l.description;
     $('li-desc').textContent = showDesc ? l.description : '';
     $('li-desc').classList.toggle('hidden', !showDesc);
