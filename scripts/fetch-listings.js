@@ -46,7 +46,7 @@ function shuffle(a) {
  * Une requête peut préciser un département après « | » pour lever les homonymies
  * (ex. 'Saint-Denis|93' évite Saint-Denis de la Réunion).
  */
-const PARIS_TARGET = Number(process.env.PARIS_TARGET || 230);
+const PARIS_TARGET = Number(process.env.PARIS_TARGET || 300);
 const METROS = [
   { name: 'Paris', pages: 3, target: PARIS_TARGET,
     queries: ['Paris|75', 'Boulogne-Billancourt|92', 'Saint-Denis|93', 'Montreuil|93', 'Versailles|78', 'Nanterre|92', 'Créteil|94'] },
@@ -61,19 +61,32 @@ const METROS = [
   { name: 'Rennes', pages: 2, target: 30, queries: ['Rennes', 'Cesson-Sévigné', 'Saint-Grégoire'] },
   { name: 'Montpellier', pages: 2, target: 30, queries: ['Montpellier', 'Lattes', 'Castelnau-le-Lez'] },
   { name: 'Grenoble', pages: 2, target: 30, queries: ['Grenoble', "Saint-Martin-d'Hères", 'Échirolles'] },
-  { name: 'Rouen', pages: 2, target: 25, queries: ['Rouen', 'Sotteville-lès-Rouen', 'Le Grand-Quevilly'] },
-  { name: 'Toulon', pages: 2, target: 25, queries: ['Toulon', 'La Seyne-sur-Mer', 'Hyères'] },
-  { name: 'Nancy', pages: 2, target: 25, queries: ['Nancy', 'Vandœuvre-lès-Nancy', 'Laxou'] },
-  { name: 'Tours', pages: 2, target: 25, queries: ['Tours', 'Joué-lès-Tours', 'Saint-Cyr-sur-Loire'] }
+  { name: 'Rouen', pages: 2, target: 28, queries: ['Rouen', 'Sotteville-lès-Rouen', 'Le Grand-Quevilly'] },
+  { name: 'Toulon', pages: 2, target: 28, queries: ['Toulon', 'La Seyne-sur-Mer', 'Hyères'] },
+  { name: 'Nancy', pages: 2, target: 28, queries: ['Nancy', 'Vandœuvre-lès-Nancy', 'Laxou'] },
+  { name: 'Tours', pages: 2, target: 25, queries: ['Tours', 'Joué-lès-Tours', 'Saint-Cyr-sur-Loire'] },
+  // --- Nouvelles métropoles jouables ---
+  { name: 'Aix-en-Provence', pages: 2, target: 28, queries: ['Aix-en-Provence', 'Gardanne', 'Bouc-Bel-Air'] },
+  { name: 'Angers', pages: 2, target: 26, queries: ['Angers', 'Avrillé|49', 'Trélazé'] },
+  { name: 'Clermont-Ferrand', pages: 2, target: 26, queries: ['Clermont-Ferrand', 'Aubière', "Cournon-d'Auvergne"] },
+  { name: 'Dijon', pages: 2, target: 26, queries: ['Dijon', 'Chenôve', 'Talant'] },
+  { name: 'Le Havre', pages: 2, target: 24, queries: ['Le Havre', 'Montivilliers', 'Harfleur'] },
+  { name: 'Reims', pages: 2, target: 26, queries: ['Reims', 'Tinqueux', 'Bétheny'] },
+  { name: 'Metz', pages: 2, target: 24, queries: ['Metz', 'Montigny-lès-Metz', 'Woippy'] },
+  { name: 'Caen', pages: 2, target: 24, queries: ['Caen', 'Hérouville-Saint-Clair', 'Mondeville|14'] },
+  { name: 'Saint-Étienne', pages: 2, target: 26, queries: ['Saint-Étienne', 'Saint-Chamond', 'Firminy'] },
+  { name: 'Avignon', pages: 2, target: 24, queries: ['Avignon', 'Le Pontet', 'Sorgues'] }
 ];
 
 /* Villes supplémentaires (non proposées au filtre) — pour la variété nationale
  * du mode « Toute la France ». Étiquetées avec leur propre nom. */
 const EXTRA_CITIES = [
-  'Reims', 'Le Havre', 'Dijon', 'Angers', 'Clermont-Ferrand', 'Brest', 'Le Mans',
-  'Amiens', 'Limoges', 'Perpignan', 'Besançon', 'Metz', 'Caen', 'Avignon', 'Pau',
-  'La Rochelle', 'Annecy', 'Mulhouse', 'Nîmes', 'Saint-Étienne', 'Orléans',
-  'Bayonne', 'Quimper', 'Vannes', 'Valence'
+  'Amiens', 'Limoges', 'Perpignan', 'Besançon', 'Pau', 'La Rochelle', 'Annecy',
+  'Mulhouse', 'Nîmes', 'Orléans', 'Brest', 'Le Mans', 'Bayonne', 'Quimper',
+  'Vannes', 'Valence|26', 'Chambéry', 'Lorient', 'Béziers', 'Troyes', 'Niort',
+  'Colmar', 'Saint-Nazaire', 'Bourges', 'Tarbes', 'Angoulême', 'Dunkerque',
+  'Laval|53', 'Cholet', 'La Roche-sur-Yon', 'Roanne', 'Châteauroux', 'Albi',
+  'Montauban', 'Calais', 'Belfort', 'Chartres', 'Narbonne'
 ];
 const EXTRA_TARGET = Number(process.env.EXTRA_TARGET || 10);
 
@@ -131,15 +144,16 @@ async function collectBienici() {
     all = all.concat(await collectGroup(m, seen, opts));
   }
   for (const city of EXTRA_CITIES) {
+    const name = String(city).split('|')[0]; // étiquette sans le suffixe de département
     all = all.concat(await collectGroup(
-      { name: city, queries: [city], pages: 1, target: EXTRA_TARGET }, seen, opts));
+      { name, queries: [city], pages: 1, target: EXTRA_TARGET }, seen, opts));
   }
   return all;
 }
 
 async function collect() {
   const provider = (process.env.PROVIDER || 'bienici').toLowerCase();
-  const limit = Number(process.env.FETCH_LIMIT || 800);
+  const limit = Number(process.env.FETCH_LIMIT || 1200);
   if (provider === 'melo') {
     console.log('Provider : Melo');
     return fetchFromMelo(process.env.MELO_API_KEY, { limit });
@@ -158,7 +172,7 @@ async function collect() {
 
 async function main() {
   const provider = (process.env.PROVIDER || 'bienici').toLowerCase();
-  const limit = Number(process.env.FETCH_LIMIT || 800);
+  const limit = Number(process.env.FETCH_LIMIT || 1200);
   const idfMaxRatio = Number(process.env.IDF_MAX_RATIO || 0.30);
 
   const raw = await collect();

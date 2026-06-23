@@ -20,7 +20,7 @@ sans aucune clé d'API.
 Pour jouer avec de **vraies annonces avec photos** (gratuit, aucune clé) :
 
 ```bash
-npm run fetch   # collecte ~800 annonces Bien'ici (photos + DPE, par métropole) -> data/listings.json
+npm run fetch   # collecte ~1200 annonces Bien'ici (photos + DPE, par métropole) -> data/listings.json
 npm start
 ```
 
@@ -52,7 +52,7 @@ Le provider se choisit avec la variable `PROVIDER` (voir `.env.example`).
 Utilise les endpoints JSON publics du front de bienici.com.
 
 ```bash
-npm run fetch                 # ~800 annonces (photos, prix, géo, DPE, description)
+npm run fetch                 # ~1200 annonces (photos, prix, géo, DPE, description)
 ```
 
 - Contient : prix affiché, photos (`file.bienici.com`), lat/lon (position
@@ -64,12 +64,14 @@ npm run fetch                 # ~800 annonces (photos, prix, géo, DPE, descript
   agglo** sont résolues en zone via `suggest.json` (`zoneIdsByTypes.zoneIds`)
   puis paginées. Chaque annonce est étiquetée `metro` (ex. `"Nantes"`), ce qui
   permet de **filtrer une partie sur une seule métropole** (réglage de salon) et
-  donne un pool géographiquement varié. Liste des métropoles + communes dans
-  `scripts/fetch-listings.js` (`METROS`). Une requête peut préciser un
-  département (`'Saint-Denis|93'`) pour lever les homonymies.
-- **Dosage de Paris** : `PARIS_TARGET` (défaut **230**) fixe le nombre
-  d'annonces franciliennes ; combiné à `FETCH_LIMIT` (défaut **800**) ça donne
-  une part Paris ≈ **25 %**. `IDF_MAX_RATIO` (défaut **0.30**) reste un plafond
+  donne un pool géographiquement varié. **26 métropoles** sont proposées au
+  filtre (≥ 12 annonces) ; la liste + communes est dans
+  `scripts/fetch-listings.js` (`METROS`), enrichie par `EXTRA_CITIES` (villes
+  qui alimentent seulement le mode « Toute la France »). Une requête peut
+  préciser un département (`'Saint-Denis|93'`) pour lever les homonymies.
+- **Dosage de Paris** : `PARIS_TARGET` (défaut **300**) fixe le nombre
+  d'annonces franciliennes ; combiné à `FETCH_LIMIT` (défaut **1200**) ça donne
+  une part Paris ≈ **21–25 %**. `IDF_MAX_RATIO` (défaut **0.30**) reste un plafond
   de sécurité sur les départements 75/77/78/91/92/93/94/95.
 - Réglages : `FETCH_LIMIT`, `PARIS_TARGET`, `EXTRA_TARGET`, `IDF_MAX_RATIO`,
   `BIENICI_PER_PAGE`, `BIENICI_DELAY_MS`.
