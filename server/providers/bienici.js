@@ -81,8 +81,12 @@ function valid(l) {
     && Number.isFinite(l.rooms) && l.rooms >= 1 && l.rooms <= 15;
 }
 
-/* Résout un nom de ville en zone Bien'ici (zoneId) via l'autocomplétion géo. */
-async function resolveZone(query, timeoutMs) {
+/*
+ * Résout un nom de ville en zone Bien'ici (zoneId) via l'autocomplétion géo.
+ * `dept` (optionnel, ex. "93") lève les ambiguïtés de noms homonymes
+ * (Saint-Denis 93 vs Réunion 974…) en exigeant le bon département.
+ */
+async function resolveZone(query, timeoutMs, dept) {
   const url = `${SUGGEST}?q=${encodeURIComponent(query)}`;
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -91,7 +95,15 @@ async function resolveZone(query, timeoutMs) {
     if (!res.ok) { console.warn(`[bienici] suggest "${query}" → HTTP ${res.status}`); return null; }
     const arr = await res.json();
     if (!Array.isArray(arr) || arr.length === 0) return null;
-    const hit = arr.find((r) => r.type === 'city' && r.zoneIds && r.zoneIds.length) || arr[0];
+    const hasZone = (r) => r.zoneIds && r.zoneIds.length;
+    const cities = arr.filter((r) => r.type === 'city' && hasZone(r));
+    let hit;
+    if (dept) {
+      const inDept = (r) => String((r.postalCodes && r.postalCodes[0]) || r.insee_code || '').startsWith(dept);
+      hit = cities.find(inDept) || arr.find((r) => hasZone(r) && inDept(r));
+      if (!hit) { console.warn(`[bienici] "${query}" : aucun résultat en dépt ${dept}`); return null; }
+    }
+    hit = hit || cities[0] || arr.find(hasZone);
     const zoneId = hit && hit.zoneIds && hit.zoneIds[0];
     return zoneId ? { name: hit.name || query, zoneId: String(zoneId) } : null;
   } catch (e) {
@@ -124,6 +136,36 @@ async function fetchPage({ zoneId, page, perPage, timeoutMs }) {
     console.warn(`[bienici] page ${page} → ${e.message}`);
     return [];
   } finally { clearTimeout(t); }
+}
+
+/*
+ * Collecte une zone déjà résolue : pagine, normalise, valide, dédoublonne.
+ * @param {object} zone { name, zoneId }
+ * @param {object} opts { pages, perPage, timeoutMs, delayMs }
+ * @returns {Promise<Array>} annonces normalisées valides (sans étiquette métropole)
+ */
+async function collectZone(zone, opts = {}) {
+  const perPage = opts.perPage || 30;
+  const pages = opts.pages || 2;
+  const timeoutMs = opts.timeoutMs || 30000;
+  const delayMs = opts.delayMs != null ? opts.delayMs : 500;
+  const out = [];
+  const seen = new Set();
+  for (let p = 0; p < pages; p++) {
+    const ads = await fetchPage({ zoneId: zone.zoneId, page: p, perPage, timeoutMs });
+    if (ads.length === 0) break;
+    let kept = 0;
+    for (const ad of ads) {
+      const l = normalize(ad);
+      if (seen.has(l.id) || !valid(l)) continue;
+      seen.add(l.id);
+      out.push(l);
+      kept++;
+    }
+    console.log(`[bienici] ${zone.name} p${p + 1}/${pages} → +${kept}`);
+    await sleep(delayMs);
+  }
+  return out;
 }
 
 /*
@@ -177,4 +219,4 @@ async function fetchFromBienici(opts = {}) {
   return out.slice(0, limit);
 }
 
-module.exports = { fetchFromBienici, resolveZone };
+module.exports = { fetchFromBienici, resolveZone, collectZone };

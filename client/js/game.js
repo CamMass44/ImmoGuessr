@@ -48,12 +48,31 @@
         rounds: parseInt($('set-rounds').value, 10),
         guessTime: parseInt($('set-guessTime').value, 10),
         revealTime: parseInt($('set-revealTime').value, 10),
+        city: $('set-city').value,
         showDescription: $('set-showDescription').checked
       });
     };
-    for (const id of ['set-rounds', 'set-guessTime', 'set-revealTime', 'set-showDescription']) {
+    for (const id of ['set-rounds', 'set-guessTime', 'set-revealTime', 'set-city', 'set-showDescription']) {
       $(id).addEventListener('change', pushSettings);
     }
+
+    loadMetros();
+  }
+
+  /* Peuple la liste des métropoles jouables depuis le serveur. */
+  function loadMetros() {
+    fetch('/api/metros').then((r) => r.json()).then((list) => {
+      const sel = $('set-city');
+      if (!sel || !Array.isArray(list)) return;
+      const current = App.settings && App.settings.city ? App.settings.city : sel.value;
+      for (const m of list) {
+        const opt = document.createElement('option');
+        opt.value = m.name;
+        opt.textContent = `📍 ${m.name} (${m.count})`;
+        sel.appendChild(opt);
+      }
+      if (current) sel.value = current; // restaure la sélection si possible
+    }).catch(() => { /* liste indisponible : on garde « Toute la France » */ });
   }
 
   function bindGame() {

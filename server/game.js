@@ -33,7 +33,10 @@ function startGame(room) {
   if (listings.count() === 0) {
     return { ok: false, error: "Aucune annonce disponible (pool vide)." };
   }
-  room.deck = listings.pick(room.settings.rounds);
+  room.deck = listings.pick(room.settings.rounds, room.settings.city || null);
+  if (room.deck.length === 0) {
+    return { ok: false, error: "Aucune annonce pour cette ville." };
+  }
   room.totalRounds = room.deck.length; // peut être < rounds si le pool est petit
   room.roundIndex = 0;
   for (const id of room.scores.keys()) room.scores.set(id, 0);

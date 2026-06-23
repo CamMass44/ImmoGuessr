@@ -20,7 +20,7 @@ sans aucune clé d'API.
 Pour jouer avec de **vraies annonces avec photos** (gratuit, aucune clé) :
 
 ```bash
-npm run fetch   # collecte ~400 annonces Bien'ici (photos + DPE) -> data/listings.json
+npm run fetch   # collecte ~800 annonces Bien'ici (photos + DPE, par métropole) -> data/listings.json
 npm start
 ```
 
@@ -52,22 +52,27 @@ Le provider se choisit avec la variable `PROVIDER` (voir `.env.example`).
 Utilise les endpoints JSON publics du front de bienici.com.
 
 ```bash
-npm run fetch                 # ~400 annonces (photos, prix, géo, DPE, description)
+npm run fetch                 # ~800 annonces (photos, prix, géo, DPE, description)
 ```
 
 - Contient : prix affiché, photos (`file.bienici.com`), lat/lon (position
   approximative `blurInfo`), surface, pièces, type, ville, CP, **DPE**
-  (`energyClassification`), GES, conso kWh, description.
+  (`energyClassification`), GES, conso kWh, description, **`metro`** (métropole).
 - Ne garde que les **Appartement/Maison** (exclut programmes neufs/parkings/terrains)
   et les annonces avec photo + position.
-- **Collecte ville par ville** : résout chaque ville en zone via `suggest.json`
-  (`zoneIdsByTypes.zoneIds`) puis pagine la zone. Ça donne un pool
-  géographiquement varié — sinon la recherche « France » par pertinence renvoie
-  ~50 % d'annonces franciliennes. Liste des villes dans `scripts/fetch-listings.js`.
-- **Plafond Île-de-France** : la part des départements 75/77/78/91/92/93/94/95 est
-  ramenée sous `IDF_MAX_RATIO` (défaut **0.30**, soit 30 %).
-- Réglages : `FETCH_LIMIT` (cible, défaut 400), `IDF_MAX_RATIO`,
-  `BIENICI_PAGES_PER_ZONE` (défaut 2), `BIENICI_PER_PAGE`.
+- **Collecte par métropole** : chaque ville-centre **et les communes de son
+  agglo** sont résolues en zone via `suggest.json` (`zoneIdsByTypes.zoneIds`)
+  puis paginées. Chaque annonce est étiquetée `metro` (ex. `"Nantes"`), ce qui
+  permet de **filtrer une partie sur une seule métropole** (réglage de salon) et
+  donne un pool géographiquement varié. Liste des métropoles + communes dans
+  `scripts/fetch-listings.js` (`METROS`). Une requête peut préciser un
+  département (`'Saint-Denis|93'`) pour lever les homonymies.
+- **Dosage de Paris** : `PARIS_TARGET` (défaut **230**) fixe le nombre
+  d'annonces franciliennes ; combiné à `FETCH_LIMIT` (défaut **800**) ça donne
+  une part Paris ≈ **25 %**. `IDF_MAX_RATIO` (défaut **0.30**) reste un plafond
+  de sécurité sur les départements 75/77/78/91/92/93/94/95.
+- Réglages : `FETCH_LIMIT`, `PARIS_TARGET`, `EXTRA_TARGET`, `IDF_MAX_RATIO`,
+  `BIENICI_PER_PAGE`, `BIENICI_DELAY_MS`.
 - ⚠️ **CGU** : ce endpoint n'est pas une API publique documentée. Usage
   **personnel / non commercial**, **faible volume**, **mis en cache** (le jeu ne
   l'appelle jamais en partie). Voir l'avertissement en tête de

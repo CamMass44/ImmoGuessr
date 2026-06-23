@@ -49,12 +49,34 @@ function load() {
 function count() { return pool.length; }
 function info() { return { count: pool.length, source }; }
 
+const MIN_PER_METRO = 12; // seuil pour proposer une métropole au filtre de partie
+
+/*
+ * Liste des métropoles jouables (assez d'annonces) : [{ name, count }].
+ * Sert à peupler le réglage « ville » d'une partie.
+ */
+function metros() {
+  const counts = new Map();
+  for (const l of pool) {
+    if (!l.metro) continue;
+    counts.set(l.metro, (counts.get(l.metro) || 0) + 1);
+  }
+  return [...counts.entries()]
+    .filter(([, n]) => n >= MIN_PER_METRO)
+    .map(([name, n]) => ({ name, count: n }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+}
+
+/* Ensemble des métropoles valides (pour valider un réglage entrant). */
+function metroSet() { return new Set(metros().map((m) => m.name)); }
+
 /*
  * Tire `n` annonces distinctes au hasard (mélange Fisher-Yates partiel).
+ * Si `metro` est fourni, restreint au pool de cette métropole.
  * Renvoie les objets complets (avec prix) — réservés au serveur.
  */
-function pick(n) {
-  const arr = pool.slice();
+function pick(n, metro) {
+  const arr = (metro ? pool.filter((l) => l.metro === metro) : pool).slice();
   for (let i = arr.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [arr[i], arr[j]] = [arr[j], arr[i]];
@@ -85,4 +107,4 @@ function publicView(l) {
 
 load();
 
-module.exports = { load, count, info, pick, publicView };
+module.exports = { load, count, info, metros, metroSet, pick, publicView };

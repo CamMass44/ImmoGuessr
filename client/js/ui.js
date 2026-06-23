@@ -29,7 +29,7 @@ window.UI = (() => {
     syncSettings();
     const host = App.isHost();
     $('settings-who').textContent = host ? '(tu es l\'hôte)' : '(lecture seule)';
-    for (const el of document.querySelectorAll('.lobby-settings input')) el.disabled = !host;
+    for (const el of document.querySelectorAll('.lobby-settings input, .lobby-settings select')) el.disabled = !host;
     $('btn-start').classList.toggle('hidden', !host);
     $('lobby-status').textContent = host ? 'Prêt à lancer quand tu veux.' : 'En attente de l\'hôte…';
   }
@@ -39,6 +39,7 @@ window.UI = (() => {
     if (s.rounds != null) $('set-rounds').value = s.rounds;
     if (s.guessTime != null) $('set-guessTime').value = s.guessTime;
     if (s.revealTime != null) $('set-revealTime').value = s.revealTime;
+    if (s.city != null) $('set-city').value = s.city;
     if (s.showDescription != null) $('set-showDescription').checked = !!s.showDescription;
   }
 

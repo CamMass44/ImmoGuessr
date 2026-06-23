@@ -18,6 +18,7 @@ const io = new Server(server, { pingInterval: 10000, pingTimeout: 20000 });
 
 app.get('/healthz', (req, res) => res.status(200).send('ok'));
 app.get('/api/pool', (req, res) => res.json(listings.info()));
+app.get('/api/metros', (req, res) => res.json(listings.metros()));
 
 app.use(express.static(path.join(__dirname, '..', 'client')));
 

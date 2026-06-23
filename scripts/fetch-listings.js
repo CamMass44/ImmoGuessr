@@ -4,9 +4,15 @@
  * C'est le SEUL point qui consomme une source externe : on l'exécute
  * ponctuellement (npm run fetch), jamais pendant une partie.
  *
- *   npm run fetch                 # provider par défaut (Bien'ici : vraies annonces + photos + DPE)
+ *   npm run fetch                 # Bien'ici : vraies annonces + photos + DPE, par métropole
  *   PROVIDER=dvf npm run fetch    # open data DVF (gratuit, sans photos)
  *   PROVIDER=melo npm run fetch   # via l'API Melo (nécessite MELO_API_KEY)
+ *
+ * Pour Bien'ici, la collecte est organisée par MÉTROPOLE (ville-centre + communes).
+ * Chaque annonce est étiquetée `metro` (ex. "Nantes"), ce qui permet :
+ *   - de filtrer une partie sur une seule métropole (réglage de salon) ;
+ *   - de doser la part de Paris (≈ PARIS_TARGET) ;
+ *   - de garantir un plafond Île-de-France (IDF_MAX_RATIO, sécurité).
  *
  * En cas d'échec, le fichier n'est pas écrit et le jeu continue de tourner
  * sur data/listings.json existant (ou data/listings.sample.json).
@@ -14,7 +20,7 @@
 require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
-const { fetchFromBienici } = require('../server/providers/bienici');
+const { resolveZone, collectZone, fetchFromBienici } = require('../server/providers/bienici');
 const { fetchFromDvf } = require('../server/providers/dvf');
 const { fetchFromMelo } = require('../server/providers/melo');
 
@@ -24,54 +30,116 @@ const OUT = path.join(__dirname, '..', 'data', 'listings.json');
 const IDF_DEPTS = new Set(['75', '77', '78', '91', '92', '93', '94', '95']);
 const isIdf = (l) => IDF_DEPTS.has(String(l.postalCode || '').slice(0, 2));
 
-/*
- * Villes interrogées zone par zone (pool géographiquement varié). Sans ça, la
- * recherche « France » par pertinence renvoie ~50 % d'annonces franciliennes.
- * Paris est inclus mais sera ramené sous le plafond IDF (voir capIdf).
- */
-const CITIES = [
-  'Paris', 'Lyon', 'Marseille', 'Toulouse', 'Nice', 'Nantes', 'Montpellier',
-  'Strasbourg', 'Bordeaux', 'Lille', 'Rennes', 'Reims', 'Le Havre',
-  'Saint-Étienne', 'Toulon', 'Grenoble', 'Dijon', 'Angers', 'Nîmes',
-  'Clermont-Ferrand', 'Le Mans', 'Aix-en-Provence', 'Brest', 'Tours',
-  'Amiens', 'Limoges', 'Annecy', 'Perpignan', 'Besançon', 'Metz',
-  'Orléans', 'Rouen', 'Mulhouse', 'Caen', 'Nancy', 'Avignon', 'Poitiers',
-  'La Rochelle', 'Pau', 'Bayonne', 'Lorient', 'Chambéry', 'Valence',
-  'Quimper', 'Vannes', 'Béziers', 'Troyes', 'Niort', 'Colmar', 'Cholet'
-];
-
-function isValid(l) {
-  return l
-    && typeof l.id === 'string'
-    && Number.isFinite(l.price) && l.price > 0
-    && Number.isFinite(l.lat) && Number.isFinite(l.lon);
-  // photos optionnelles : DVF n'a pas de vraies photos d'annonce.
-}
-
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function shuffle(a) {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
 
 /*
- * Plafonne la part d'Île-de-France à `maxRatio` du pool final (défaut 30 %).
- * On garde toutes les annonces hors-IDF et on échantillonne les franciliennes
- * pour que idf / (idf + autres) <= maxRatio.
+ * Métropoles PROPOSÉES dans le réglage « ville » d'une partie.
+ * `queries` = ville-centre + communes de la métropole (pour couvrir l'agglo,
+ * pas seulement la commune). `target` = nombre d'annonces gardées pour la
+ * métropole dans le pool final (dose les proportions).
  */
+/*
+ * Une requête peut préciser un département après « | » pour lever les homonymies
+ * (ex. 'Saint-Denis|93' évite Saint-Denis de la Réunion).
+ */
+const PARIS_TARGET = Number(process.env.PARIS_TARGET || 230);
+const METROS = [
+  { name: 'Paris', pages: 3, target: PARIS_TARGET,
+    queries: ['Paris|75', 'Boulogne-Billancourt|92', 'Saint-Denis|93', 'Montreuil|93', 'Versailles|78', 'Nanterre|92', 'Créteil|94'] },
+  { name: 'Lyon', pages: 2, target: 40, queries: ['Lyon', 'Villeurbanne', 'Vénissieux', 'Caluire-et-Cuire'] },
+  { name: 'Marseille', pages: 2, target: 40, queries: ['Marseille', 'Aubagne', 'La Ciotat'] },
+  { name: 'Toulouse', pages: 2, target: 35, queries: ['Toulouse', 'Blagnac', 'Colomiers'] },
+  { name: 'Nantes', pages: 2, target: 35, queries: ['Nantes', 'Saint-Herblain', 'Rezé', 'Saint-Sébastien-sur-Loire', 'Vertou'] },
+  { name: 'Bordeaux', pages: 2, target: 35, queries: ['Bordeaux', 'Mérignac', 'Pessac', 'Talence'] },
+  { name: 'Lille', pages: 2, target: 35, queries: ['Lille', 'Roubaix', 'Tourcoing', "Villeneuve-d'Ascq"] },
+  { name: 'Nice', pages: 2, target: 35, queries: ['Nice', 'Cagnes-sur-Mer', 'Antibes'] },
+  { name: 'Strasbourg', pages: 2, target: 35, queries: ['Strasbourg', 'Schiltigheim', 'Illkirch-Graffenstaden'] },
+  { name: 'Rennes', pages: 2, target: 30, queries: ['Rennes', 'Cesson-Sévigné', 'Saint-Grégoire'] },
+  { name: 'Montpellier', pages: 2, target: 30, queries: ['Montpellier', 'Lattes', 'Castelnau-le-Lez'] },
+  { name: 'Grenoble', pages: 2, target: 30, queries: ['Grenoble', "Saint-Martin-d'Hères", 'Échirolles'] },
+  { name: 'Rouen', pages: 2, target: 25, queries: ['Rouen', 'Sotteville-lès-Rouen', 'Le Grand-Quevilly'] },
+  { name: 'Toulon', pages: 2, target: 25, queries: ['Toulon', 'La Seyne-sur-Mer', 'Hyères'] },
+  { name: 'Nancy', pages: 2, target: 25, queries: ['Nancy', 'Vandœuvre-lès-Nancy', 'Laxou'] },
+  { name: 'Tours', pages: 2, target: 25, queries: ['Tours', 'Joué-lès-Tours', 'Saint-Cyr-sur-Loire'] }
+];
+
+/* Villes supplémentaires (non proposées au filtre) — pour la variété nationale
+ * du mode « Toute la France ». Étiquetées avec leur propre nom. */
+const EXTRA_CITIES = [
+  'Reims', 'Le Havre', 'Dijon', 'Angers', 'Clermont-Ferrand', 'Brest', 'Le Mans',
+  'Amiens', 'Limoges', 'Perpignan', 'Besançon', 'Metz', 'Caen', 'Avignon', 'Pau',
+  'La Rochelle', 'Annecy', 'Mulhouse', 'Nîmes', 'Saint-Étienne', 'Orléans',
+  'Bayonne', 'Quimper', 'Vannes', 'Valence'
+];
+const EXTRA_TARGET = Number(process.env.EXTRA_TARGET || 10);
+
+function isValid(l) {
+  return l
+    && typeof l.id === 'string'
+    && Number.isFinite(l.price) && l.price > 0
+    && Number.isFinite(l.lat) && Number.isFinite(l.lon);
+}
+
+/* Plafonne la part d'Île-de-France à `maxRatio` du pool final (sécurité). */
 function capIdf(list, maxRatio) {
   const idf = list.filter(isIdf);
   const other = list.filter((l) => !isIdf(l));
-  if (idf.length === 0 || maxRatio >= 1) return shuffle(list);
-  // idf <= maxRatio * (idf + other)  ⇔  idf <= maxRatio/(1-maxRatio) * other
+  if (idf.length === 0 || maxRatio >= 1) return list;
   const maxIdf = Math.floor((maxRatio / (1 - maxRatio)) * other.length);
-  const keptIdf = shuffle(idf).slice(0, maxIdf);
-  console.log(`[cap-idf] IDF ${idf.length} → ${keptIdf.length} gardées (plafond ${Math.round(maxRatio * 100)}%), hors-IDF ${other.length}`);
-  return shuffle(other.concat(keptIdf));
+  if (idf.length <= maxIdf) return list;
+  const keptIdf = shuffle(idf.slice()).slice(0, maxIdf);
+  console.log(`[cap-idf] IDF ${idf.length} → ${keptIdf.length} (plafond ${Math.round(maxRatio * 100)}%)`);
+  return other.concat(keptIdf);
+}
+
+/* Collecte un groupe de requêtes (une métropole ou une ville), étiquette et
+ * dédoublonne contre `seen`, puis garde jusqu'à `target` annonces. */
+async function collectGroup({ name, queries, pages, target }, seen, opts) {
+  const bucket = [];
+  for (const q of queries) {
+    if (bucket.length >= target * 2.5) break; // assez de candidats pour cette métropole
+    const [qName, dept] = String(q).split('|'); // "Ville|dept" → désambiguïsation
+    const zone = await resolveZone(qName, opts.timeoutMs, dept);
+    if (!zone) { console.warn(`[bienici] zone introuvable : ${q}`); continue; }
+    const ads = await collectZone(zone, { pages, perPage: opts.perPage, timeoutMs: opts.timeoutMs, delayMs: opts.delayMs });
+    for (const l of ads) {
+      if (seen.has(l.id)) continue;
+      seen.add(l.id);
+      l.metro = name;            // étiquette de métropole
+      bucket.push(l);
+    }
+  }
+  const kept = shuffle(bucket).slice(0, target);
+  console.log(`[metro] ${name} → ${kept.length}/${bucket.length} gardées`);
+  return kept;
+}
+
+async function collectBienici() {
+  const opts = {
+    perPage: Number(process.env.BIENICI_PER_PAGE || 30),
+    timeoutMs: 30000,
+    delayMs: Number(process.env.BIENICI_DELAY_MS || 450)
+  };
+  const seen = new Set();
+  let all = [];
+
+  for (const m of METROS) {
+    all = all.concat(await collectGroup(m, seen, opts));
+  }
+  for (const city of EXTRA_CITIES) {
+    all = all.concat(await collectGroup(
+      { name: city, queries: [city], pages: 1, target: EXTRA_TARGET }, seen, opts));
+  }
+  return all;
 }
 
 async function collect() {
   const provider = (process.env.PROVIDER || 'bienici').toLowerCase();
-  const limit = Number(process.env.FETCH_LIMIT || 400);
+  const limit = Number(process.env.FETCH_LIMIT || 800);
   if (provider === 'melo') {
     console.log('Provider : Melo');
     return fetchFromMelo(process.env.MELO_API_KEY, { limit });
@@ -84,36 +152,33 @@ async function collect() {
       limit
     });
   }
-  console.log("Provider : Bien'ici — vraies annonces avec photos + DPE");
-  // On collecte large (zone par zone) puis on plafonne l'IDF et on coupe à FETCH_LIMIT.
-  return fetchFromBienici({
-    limit: Math.round(limit * 2.5), // sur-échantillonne pour absorber le plafond IDF
-    cities: CITIES,
-    pagesPerZone: Number(process.env.BIENICI_PAGES_PER_ZONE || 2),
-    perPage: Number(process.env.BIENICI_PER_PAGE || 30)
-  });
+  console.log("Provider : Bien'ici — vraies annonces avec photos + DPE, par métropole");
+  return collectBienici();
 }
 
 async function main() {
   const provider = (process.env.PROVIDER || 'bienici').toLowerCase();
-  const target = Number(process.env.FETCH_LIMIT || 400);
+  const limit = Number(process.env.FETCH_LIMIT || 800);
   const idfMaxRatio = Number(process.env.IDF_MAX_RATIO || 0.30);
 
   const raw = await collect();
   let clean = (Array.isArray(raw) ? raw : []).filter(isValid);
 
-  // Le plafond IDF ne concerne que les vraies localisations (Bien'ici).
   if (provider === 'bienici') clean = capIdf(clean, idfMaxRatio);
-  clean = clean.slice(0, target);
+  clean = shuffle(clean).slice(0, limit);
 
   if (clean.length === 0) throw new Error('Aucune annonce valide récupérée — fichier non écrit.');
 
   const idfCount = clean.filter(isIdf).length;
   const withDpe = clean.filter((l) => l.dpe).length;
+  const byMetro = {};
+  for (const l of clean) { const k = l.metro || '—'; byMetro[k] = (byMetro[k] || 0) + 1; }
+
   fs.writeFileSync(OUT, JSON.stringify(clean, null, 2), 'utf8');
   console.log(`✓ ${clean.length} annonce(s) écrites dans ${OUT}`);
   console.log(`  · Île-de-France : ${idfCount} (${Math.round(idfCount / clean.length * 100)}%)`);
   console.log(`  · avec DPE : ${withDpe} (${Math.round(withDpe / clean.length * 100)}%)`);
+  console.log('  · par métropole :', Object.entries(byMetro).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k}:${n}`).join(' '));
 }
 
 main().catch((e) => {

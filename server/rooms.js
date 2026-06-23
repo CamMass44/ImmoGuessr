@@ -21,8 +21,10 @@ const COLORS = [
   '#14b8a6', '#f97316', '#64748b', '#84cc16', '#06b6d4', '#f43f5e'
 ];
 
-const DEFAULT_SETTINGS = { rounds: 5, guessTime: 30, revealTime: 12, showDescription: true };
+const DEFAULT_SETTINGS = { rounds: 5, guessTime: 30, revealTime: 12, showDescription: true, city: '' };
 const LIMITS = { rounds: [1, 15], guessTime: [10, 120], revealTime: [5, 30] };
+
+const listings = require('./listings'); // pour valider le réglage de métropole
 
 const rooms = new Map();
 let game = null; // injecté par init()
@@ -154,6 +156,10 @@ function sanitizeSettings(input) {
     }
   }
   if (typeof input.showDescription === 'boolean') out.showDescription = input.showDescription;
+  if (input.city != null) {
+    const c = cleanText(input.city, 40);
+    out.city = (c && listings.metroSet().has(c)) ? c : ''; // '' = toute la France
+  }
   return out;
 }
 
