@@ -139,6 +139,20 @@ data/
 Erreur relative `e = |estimation − prix| / prix`, points `= round(5000 · e^(−6·e))` :
 estimation parfaite ≈ 5000, ±10 % ≈ 2700, ±50 % ≈ 250, pas d'estimation = 0. Cumulé sur la partie.
 
+Bonus de jouabilité (voir `server/game.js`) :
+- **Pile poil** : estimation à ≤ 5 % → **+1000** (badge 🎯 à la révélation).
+- **Série** : manches gagnées d'affilée → bonus croissant (+250/cran, plafonné).
+
+### Côté soirée
+
+- **Ligne des estimations** à la révélation : tous les joueurs posés sur un axe
+  de prix avec le vrai prix au milieu (le moment « ooooh »).
+- **Superlatifs de fin** : 🎯 Sniper, 🤑 Le plus optimiste, 🐀 Le radin,
+  💥 Complètement à côté, 🔥 Série la plus longue (`computeAwards`).
+- **Avatars-emoji** choisis à l'accueil (au lieu de simples pastilles).
+- **Contrôles hôte** en partie : ⏸ pause (gèle les minuteurs), ⏭ passer une
+  annonce bancale, 🏠 retour au salon (`game:pause` / `game:skip` / `game:tolobby`).
+
 ## Anti-triche
 
 Pendant la phase d'estimation, le serveur envoie l'annonce **sans le prix ni l'URL source**

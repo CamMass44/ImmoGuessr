@@ -20,7 +20,7 @@ window.UI = (() => {
     $('lobby-count').textContent = `(${players.length})`;
     $('lobby-players').innerHTML = players.map((p) => `
       <div class="player-row${p.connected ? '' : ' off'}">
-        <span class="dot" style="background:${p.color}"></span>
+        ${avatar(p)}
         <span class="pname">${esc(p.name)}</span>
         ${p.id === App.hostId ? '<span class="badge">hôte</span>' : ''}
         ${p.id === App.you ? '<span class="badge you">toi</span>' : ''}
@@ -62,6 +62,8 @@ window.UI = (() => {
     resetGuessBox();
     $('reveal').classList.add('hidden');
     $('board').classList.add('hidden');
+    updateHostControls();
+    updatePauseBanner();
     show('game');
     ensureMap();
     setMarker(d.listing.lat, d.listing.lon, `📍 ${esc(d.listing.city || 'Localisation')}`);
@@ -150,9 +152,11 @@ window.UI = (() => {
   function updateTimer() {
     if (App.phase !== 'round') return;
     const total = (App.settings.guessTime || 30) * 1000;
-    const left = Math.max(0, App.endsAt - Date.now());
+    // en pause, le temps est gelé à l'instant de mise en pause
+    const ref = App.paused ? (App.pausedAt || Date.now()) : Date.now();
+    const left = Math.max(0, App.endsAt - ref);
     $('timer-bar').style.width = Math.max(0, Math.min(100, (left / total) * 100)) + '%';
-    $('timer-text').textContent = Math.ceil(left / 1000) + 's';
+    $('timer-text').textContent = App.paused ? '⏸ Pause' : Math.ceil(left / 1000) + 's';
   }
 
   /* ---- Carte ---- */
@@ -191,13 +195,16 @@ window.UI = (() => {
 
     $('rv-price').textContent = fmtEur(d.price);
     $('rv-loc').textContent = [d.city, d.postalCode].filter(Boolean).join(' · ');
+    renderEstimationLine(d);
     $('rv-results').innerHTML = d.results.map((r) => {
       const me = r.playerId === App.you ? ' me' : '';
       const g = r.guess == null ? '—' : fmtEur(r.guess);
-      const err = r.errPct == null ? '' : ` <span class="err">(${r.errPct > 0 ? '±' : ''}${r.errPct}%)</span>`;
+      const err = r.errPct == null ? '' : ` <span class="err">(${r.errPct}%)</span>`;
+      const badges = (r.pilePoil ? '<span class="rv-badge pp">🎯 pile poil</span>' : '')
+        + (r.streak >= 2 ? `<span class="rv-badge streak">🔥 x${r.streak}</span>` : '');
       return `<div class="rv-row${me}">
-        <span class="dot" style="background:${r.color}"></span>
-        <span class="pname">${esc(r.name)}</span>
+        ${avatar(r)}
+        <span class="pname">${esc(r.name)}${badges}</span>
         <span class="rv-guess">${g}${err}</span>
         <span class="rv-pts">+${r.points}</span>
       </div>`;
@@ -211,6 +218,45 @@ window.UI = (() => {
     $('reveal').classList.remove('hidden');
 
     if (map) setMarker(d.lat, d.lon, `💶 ${fmtEur(d.price)}<br>${esc(d.city || '')}`, 7);
+  }
+
+  /* La « ligne des estimations » : tous les joueurs posés sur un axe de prix,
+     avec le vrai prix au milieu. Le clou du spectacle de la révélation. */
+  function renderEstimationLine(d) {
+    const el = $('rv-line');
+    if (!el) return;
+    const guesses = (d.results || []).filter((r) => r.guess != null);
+    if (guesses.length === 0) { el.innerHTML = ''; el.classList.add('hidden'); return; }
+
+    const values = guesses.map((r) => r.guess).concat([d.price]);
+    let lo = Math.min(...values), hi = Math.max(...values);
+    const pad = (hi - lo) * 0.12 || hi * 0.15 || 1;
+    lo -= pad; hi += pad;
+    const pos = (v) => Math.max(0, Math.min(100, ((v - lo) / (hi - lo)) * 100));
+
+    // étalement vertical pour éviter que les avatars proches ne se chevauchent
+    const sorted = [...guesses].sort((a, b) => a.guess - b.guess);
+    const laneLastX = [];
+    const MIN_GAP = 7; // % d'écart mini sur une même rangée
+    const dots = sorted.map((r) => {
+      const x = pos(r.guess);
+      let lane = 0;
+      while (laneLastX[lane] != null && x - laneLastX[lane] < MIN_GAP) lane++;
+      laneLastX[lane] = x;
+      const me = r.playerId === App.you ? ' me' : '';
+      return `<div class="el-dot${me}" style="left:${x}%; bottom:${22 + lane * 30}px; --c:${r.color || '#64748b'}"
+        title="${esc(r.name)} : ${fmtEur(r.guess)}">${esc(r.emoji || '👤')}</div>`;
+    }).join('');
+    const lanes = laneLastX.length;
+
+    const priceX = pos(d.price);
+    el.style.height = (40 + lanes * 30) + 'px';
+    el.innerHTML = `
+      <div class="el-track"></div>
+      <div class="el-price" style="left:${priceX}%"><span class="el-price-tag">${fmtEur(d.price)}</span></div>
+      ${dots}
+      <div class="el-scale"><span>${fmtEur(lo)}</span><span>${fmtEur(hi)}</span></div>`;
+    el.classList.remove('hidden');
   }
 
   /* ---- Barre de scores en direct ---- */
@@ -230,7 +276,7 @@ window.UI = (() => {
       const delta = d ? `<span class="sb-delta">+${d}</span>` : '';
       return `<div class="sb-chip${me}${off}">
         <span class="sb-rank">${rank}</span>
-        <span class="dot" style="background:${p.color}"></span>
+        ${avatar(p)}
         <span class="sb-name">${esc(p.name)}</span>
         <span class="sb-score">${p.score || 0}</span>
         ${delta}
@@ -245,7 +291,7 @@ window.UI = (() => {
     $('board-list').innerHTML = list.map((p, i) => `
       <div class="board-row${p.id === App.you ? ' me' : ''}">
         <span class="rank">${i + 1}</span>
-        <span class="dot" style="background:${p.color}"></span>
+        ${avatar(p)}
         <span class="pname">${esc(p.name)}</span>
         <span class="score">${p.score || 0}</span>
       </div>`).join('');
@@ -261,14 +307,28 @@ window.UI = (() => {
     $('end-podium').innerHTML = r.slice(0, 3).map((p, i) => `
       <div class="podium-item p${i}">
         <div class="medal">${medals[i]}</div>
-        <span class="dot" style="background:${p.color}"></span>
+        ${avatar(p)}
         <div class="pname">${esc(p.name)}</div>
         <div class="score">${p.score}</div>
       </div>`).join('');
+
+    // Superlatifs (récompenses qui font marrer)
+    const awards = d.awards || [];
+    $('end-awards').innerHTML = awards.map((a) => `
+      <div class="award">
+        <span class="aw-icon">${a.icon}</span>
+        <div class="aw-body">
+          <div class="aw-title">${esc(a.title)}</div>
+          <div class="aw-who">${avatar(a)} <span class="pname">${esc(a.name)}</span></div>
+          <div class="aw-detail hint">${esc(a.detail || '')}</div>
+        </div>
+      </div>`).join('');
+    $('end-awards').classList.toggle('hidden', awards.length === 0);
+
     $('end-ranking').innerHTML = r.slice(3).map((p, i) => `
       <div class="board-row${p.playerId === App.you ? ' me' : ''}">
         <span class="rank">${i + 4}</span>
-        <span class="dot" style="background:${p.color}"></span>
+        ${avatar(p)}
         <span class="pname">${esc(p.name)}</span>
         <span class="score">${p.score}</span>
       </div>`).join('');
@@ -282,9 +342,33 @@ window.UI = (() => {
       ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
+  /* Avatar : pastille emoji cerclée de la couleur du joueur. */
+  function avatar(p) {
+    return `<span class="av" style="--c:${p.color || '#64748b'}">${esc(p.emoji || '👤')}</span>`;
+  }
+
+  /* ---- Contrôles hôte / pause ---- */
+
+  function updateHostControls() {
+    const el = $('host-controls');
+    if (!el) return;
+    const inGame = App.phase === 'round' || App.phase === 'reveal';
+    el.classList.toggle('hidden', !(App.isHost() && inGame));
+    const pb = $('btn-pause');
+    if (pb) pb.textContent = App.paused ? '▶' : '⏸';
+  }
+
+  function updatePauseBanner() {
+    const el = $('pause-banner');
+    if (!el) return;
+    const inGame = App.phase === 'round' || App.phase === 'reveal';
+    el.classList.toggle('hidden', !(App.paused && inGame));
+  }
+
   return {
     show, refreshLobby, syncSettings,
     startRound, renderInfo, updatePhoto, setGuessSubmitted, roundProgress, updateTimer,
-    reveal, openBoard, closeBoard, renderScoreboard, endScreen, ensureMap
+    reveal, openBoard, closeBoard, renderScoreboard, endScreen, ensureMap,
+    updateHostControls, updatePauseBanner
   };
 })();

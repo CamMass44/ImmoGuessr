@@ -3,16 +3,23 @@
 
 const $ = (id) => document.getElementById(id);
 
+/* Avatars-emoji proposés à l'accueil (doivent matcher EMOJIS côté serveur). */
+const AVATARS = ['🦊', '🐼', '🐧', '🦁', '🐸', '🦄', '🐙', '🦉', '🐯', '🐺', '🦅', '🐝'];
+
 const App = {
   socket: null,
   code: null,
   you: null,
   token: null,
   name: '',
+  emoji: AVATARS[Math.floor(Math.random() * AVATARS.length)], // avatar choisi
   hostId: null,
   phase: 'home',           // home | lobby | round | reveal | end
   settings: {},
-  players: new Map(),      // id -> { id, name, color, connected, score }
+  paused: false,
+  pausedAt: 0,
+  awards: [],              // superlatifs de fin (reçus à game:over)
+  players: new Map(),      // id -> { id, name, color, emoji, connected, score }
 
   // manche courante
   round: { index: 0, total: 0 },

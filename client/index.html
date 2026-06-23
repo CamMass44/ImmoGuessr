@@ -18,6 +18,8 @@
     <p class="tagline">Devine le prix des annonces immobilières françaises. Le plus précis gagne.</p>
     <div class="card home-card">
       <input id="home-name" maxlength="16" placeholder="Ton pseudo" autocomplete="off">
+      <div class="avatar-label hint">Choisis ton avatar</div>
+      <div id="emoji-pick" class="emoji-pick"></div>
       <button id="btn-create" class="btn primary big">🏠 Créer un salon</button>
       <div class="sep"><span>ou rejoindre</span></div>
       <div class="row">
@@ -60,8 +62,15 @@
     <header id="game-top">
       <span id="round-label">Manche 1/5</span>
       <div id="timer-wrap"><div id="timer-bar"></div><span id="timer-text"></span></div>
+      <div id="host-controls" class="host-controls hidden">
+        <button id="btn-pause" class="btn small" title="Pause / reprendre">⏸</button>
+        <button id="btn-skip" class="btn small" title="Passer cette annonce">⏭</button>
+        <button id="btn-tolobby" class="btn small" title="Arrêter et revenir au salon">🏠</button>
+      </div>
       <button id="btn-board" class="btn small">🏆 Classement</button>
     </header>
+
+    <div id="pause-banner" class="pause-banner hidden">⏸ Partie en pause</div>
 
     <div id="scoreboard" class="scoreboard"></div>
 
@@ -102,6 +111,7 @@
       <div class="card reveal-box">
         <h2>Prix réel : <span id="rv-price"></span></h2>
         <p id="rv-loc" class="hint"></p>
+        <div id="rv-line" class="rv-line hidden"></div>
         <div id="rv-results"></div>
         <a id="rv-source" class="hint" href="#" target="_blank" rel="noopener">Voir l'annonce ↗</a>
         <p id="rv-next" class="hint"></p>
@@ -124,6 +134,7 @@
     <div class="card end-card">
       <h1>🏁 Partie terminée</h1>
       <div id="end-podium"></div>
+      <div id="end-awards" class="awards"></div>
       <div id="end-ranking"></div>
       <button id="btn-again" class="btn primary big hidden">↻ Rejouer</button>
       <button id="btn-end-leave" class="btn small">Quitter</button>

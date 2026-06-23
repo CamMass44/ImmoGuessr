@@ -8,9 +8,30 @@
   }
   function fmtInput(n) { return Number(n).toLocaleString('fr-FR'); }
 
+  function buildEmojiPicker() {
+    const wrap = $('emoji-pick');
+    if (!wrap) return;
+    const saved = localStorage.getItem('ig_emoji');
+    if (saved && AVATARS.includes(saved)) App.emoji = saved;
+    const render = () => {
+      wrap.innerHTML = AVATARS.map((e) =>
+        `<button type="button" class="emoji-opt${e === App.emoji ? ' sel' : ''}" data-emoji="${e}">${e}</button>`
+      ).join('');
+    };
+    render();
+    wrap.onclick = (ev) => {
+      const b = ev.target.closest('.emoji-opt');
+      if (!b) return;
+      App.emoji = b.dataset.emoji;
+      localStorage.setItem('ig_emoji', App.emoji);
+      render();
+    };
+  }
+
   function bindHome() {
     const savedName = localStorage.getItem('ig_name');
     if (savedName) $('home-name').value = savedName;
+    buildEmojiPicker();
 
     $('btn-create').onclick = () => {
       const name = $('home-name').value.trim();
@@ -95,6 +116,7 @@
     });
 
     const submit = () => {
+      if (App.paused) return toast('Partie en pause.');
       const n = parsePrice(input.value);
       if (n == null || n <= 0) return toast('Saisis un montant valide.');
       Net.sendGuess(n);
@@ -104,6 +126,13 @@
 
     $('btn-board').onclick = () => UI.openBoard();
     $('board-close').onclick = () => UI.closeBoard();
+
+    // Contrôles hôte
+    $('btn-pause').onclick = () => Net.pause();
+    $('btn-skip').onclick = () => Net.skip();
+    $('btn-tolobby').onclick = () => {
+      if (confirm('Arrêter la partie et revenir au salon ?')) Net.toLobby();
+    };
   }
 
   function bindEnd() {

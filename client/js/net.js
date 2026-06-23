@@ -20,7 +20,12 @@ window.Net = (() => {
     App.hostId = d.hostId;
     App.phase = d.phase;
     App.settings = d.settings || App.settings;
-    if (d.round) App.round = d.round;
+    App.paused = !!d.paused;
+    App.pausedAt = d.pausedAt || 0;
+    if (d.round) {
+      App.round = d.round;
+      if (d.round.endsAt) App.endsAt = d.round.endsAt; // gardé à jour après pause/reprise
+    }
 
     const seen = new Set();
     for (const p of d.players) {
@@ -31,13 +36,17 @@ window.Net = (() => {
     }
     for (const id of [...App.players.keys()]) if (!seen.has(id)) App.players.delete(id);
 
+    UI.updateHostControls();
+    UI.updatePauseBanner();
+
     if (d.phase === 'lobby') { UI.show('lobby'); UI.refreshLobby(); }
     else if (d.phase === 'end') {
-      // Reconstruit un classement depuis les scores connus (utile après refresh)
+      // Reconstruit un classement depuis les scores connus (utile après refresh).
+      // On réutilise les superlatifs reçus à game:over (App.awards).
       const ranking = [...App.players.values()]
-        .map((p) => ({ playerId: p.id, name: p.name, color: p.color, score: p.score || 0 }))
+        .map((p) => ({ playerId: p.id, name: p.name, color: p.color, emoji: p.emoji, score: p.score || 0 }))
         .sort((a, b) => b.score - a.score);
-      UI.endScreen({ ranking });
+      UI.endScreen({ ranking, awards: App.awards });
     }
     else if (d.phase === 'round' || d.phase === 'reveal') {
       // garde la barre de scores à jour (gains, joueurs partis/déconnectés)
@@ -94,6 +103,7 @@ window.Net = (() => {
 
     socket.on('game:over', (d) => {
       App.phase = 'end';
+      App.awards = d.awards || [];
       UI.endScreen(d);
     });
 
@@ -120,14 +130,14 @@ window.Net = (() => {
   /* ---- Émissions ---- */
   function create(name) {
     App.name = name;
-    App.socket.emit('room:create', { name }, (res) => {
+    App.socket.emit('room:create', { name, emoji: App.emoji }, (res) => {
       if (res && res.ok) onJoined(res);
       else toast((res && res.error) || 'Erreur lors de la création.');
     });
   }
   function join(code, name) {
     App.name = name;
-    App.socket.emit('room:join', { code, name }, (res) => {
+    App.socket.emit('room:join', { code, name, emoji: App.emoji }, (res) => {
       if (res && res.ok) onJoined(res);
       else toast((res && res.error) || 'Impossible de rejoindre.');
     });
@@ -144,6 +154,9 @@ window.Net = (() => {
   function startGame() { App.socket.emit('game:start', {}, (res) => { if (res && !res.ok) toast(res.error || 'Impossible de lancer.'); }); }
   function again() { App.socket.emit('game:again'); }
   function sendGuess(value) { App.socket.emit('guess', { value }); }
+  function pause() { App.socket.emit('game:pause'); }
+  function skip() { App.socket.emit('game:skip'); }
+  function toLobby() { App.socket.emit('game:tolobby'); }
 
-  return { connect, create, join, leave, setSettings, startGame, again, sendGuess };
+  return { connect, create, join, leave, setSettings, startGame, again, sendGuess, pause, skip, toLobby };
 })();

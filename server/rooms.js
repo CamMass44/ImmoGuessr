@@ -21,6 +21,12 @@ const COLORS = [
   '#14b8a6', '#f97316', '#64748b', '#84cc16', '#06b6d4', '#f43f5e'
 ];
 
+/* Avatars-emoji (un par couleur) : les joueurs peuvent en choisir un. */
+const EMOJIS = [
+  '🦊', '🐼', '🐧', '🦁', '🐸', '🦄',
+  '🐙', '🦉', '🐯', '🐺', '🦅', '🐝'
+];
+
 const DEFAULT_SETTINGS = { rounds: 5, guessTime: 30, revealTime: 12, showDescription: true, city: '' };
 const LIMITS = { rounds: [1, 15], guessTime: [10, 120], revealTime: [5, 30] };
 
@@ -67,6 +73,11 @@ function createRoom(io) {
     revealUntil: 0,
     guesses: new Map(),      // playerId -> nombre (manche courante)
     scores: new Map(),       // playerId -> points cumulés
+    streak: new Map(),       // playerId -> manches gagnées d'affilée
+    stats: new Map(),        // playerId -> stats cumulées (superlatifs)
+    lastReveal: null,        // dernière révélation (pour la reprise)
+    paused: false,           // pause hôte
+    pausedAt: 0,
     emptySince: Date.now(),
     interval: null
   };
@@ -84,16 +95,23 @@ function destroyRoom(room) {
   console.log(`[room ${room.code}] détruit`);
 }
 
-function addPlayer(room, socket, name) {
+function addPlayer(room, socket, name, emoji) {
   const used = new Set([...room.players.values()].map((p) => p.color));
   let color = 0;
   for (let i = 0; i < COLORS.length; i++) { if (!used.has(i)) { color = i; break; } }
+  // emoji choisi par le joueur s'il est valide, sinon premier libre / par défaut
+  let em = (typeof emoji === 'string' && EMOJIS.includes(emoji)) ? emoji : null;
+  if (!em) {
+    const usedEm = new Set([...room.players.values()].map((p) => p.emoji));
+    em = EMOJIS.find((e) => !usedEm.has(e)) || EMOJIS[color % EMOJIS.length];
+  }
   const p = {
     id: rid(8),
     token: rid(24),
     socketId: socket.id,
     name: cleanText(name, 16) || 'Joueur',
     color,
+    emoji: em,
     connected: true,
     disconnectedAt: 0
   };
@@ -129,7 +147,7 @@ function sendTo(room, p, ev, data) {
 
 function publicPlayer(room, p) {
   return {
-    id: p.id, name: p.name, color: COLORS[p.color] || COLORS[0],
+    id: p.id, name: p.name, color: COLORS[p.color] || COLORS[0], emoji: p.emoji || '👤',
     connected: p.connected, score: room.scores.get(p.id) || 0
   };
 }
@@ -140,9 +158,11 @@ function broadcastState(room) {
     hostId: room.hostId,
     phase: room.phase,
     settings: room.settings,
+    paused: !!room.paused,
+    pausedAt: room.pausedAt || 0,
     players: [...room.players.values()].map((p) => publicPlayer(room, p)),
     round: room.phase === 'round' || room.phase === 'reveal'
-      ? { index: room.roundIndex, total: room.totalRounds || room.settings.rounds }
+      ? { index: room.roundIndex, total: room.totalRounds || room.settings.rounds, endsAt: room.endsAt }
       : null
   });
 }
@@ -170,19 +190,22 @@ function sanitizeSettings(input) {
 function tick(room) {
   const now = Date.now();
 
-  for (const p of [...room.players.values()]) {
-    if (!p.connected) {
-      const grace = room.phase === 'lobby' ? 0 : DISCONNECT_GRACE_MS;
-      if (now - p.disconnectedAt > grace) removePlayer(room, p);
+  // En pause : on gèle tout (minuteurs ET retrait des déconnectés).
+  if (!room.paused) {
+    for (const p of [...room.players.values()]) {
+      if (!p.connected) {
+        const grace = room.phase === 'lobby' ? 0 : DISCONNECT_GRACE_MS;
+        if (now - p.disconnectedAt > grace) removePlayer(room, p);
+      }
     }
+    if (!rooms.has(room.code)) return;
   }
-  if (!rooms.has(room.code)) return;
 
   const anyHuman = [...room.players.values()].some((p) => p.connected);
   if (anyHuman) room.emptySince = now;
   else if (now - room.emptySince > ROOM_EMPTY_TTL_MS) { destroyRoom(room); return; }
 
-  if (game) game.tickRoom(room, now);
+  if (!room.paused && game) game.tickRoom(room, now);
 }
 
 /* ------------------------------------------------------------------ */
@@ -205,7 +228,7 @@ function attach(io, socket) {
   socket.on('room:create', safe((data, cb) => {
     if (socket.data && socket.data.pid) return cb({ ok: false, error: 'Déjà dans un salon.' });
     const room = createRoom(io);
-    const p = addPlayer(room, socket, data.name);
+    const p = addPlayer(room, socket, data.name, data.emoji);
     socket.join(room.code);
     socket.data = { code: room.code, pid: p.id };
     cb({ ok: true, code: room.code, you: p.id, token: p.token });
@@ -218,7 +241,7 @@ function attach(io, socket) {
     if (!room) return cb({ ok: false, error: "Ce salon n'existe pas." });
     if (room.phase !== 'lobby') return cb({ ok: false, error: 'La partie est déjà en cours.' });
     if (room.players.size >= MAX_PLAYERS) return cb({ ok: false, error: `Salon complet (${MAX_PLAYERS} max).` });
-    const p = addPlayer(room, socket, data.name);
+    const p = addPlayer(room, socket, data.name, data.emoji);
     socket.join(room.code);
     socket.data = { code: room.code, pid: p.id };
     cb({ ok: true, code: room.code, you: p.id, token: p.token });
@@ -280,6 +303,25 @@ function attach(io, socket) {
     if (game) game.resetToLobby(room);
   }));
 
+  // ---- Contrôles hôte en cours de partie ----
+  socket.on('game:pause', safe(() => {
+    const { room, player } = getCtx(socket);
+    if (!room || !player || room.hostId !== player.id) return;
+    if (game) game.pauseToggle(room);
+  }));
+
+  socket.on('game:skip', safe(() => {
+    const { room, player } = getCtx(socket);
+    if (!room || !player || room.hostId !== player.id) return;
+    if (game) game.skipRound(room);
+  }));
+
+  socket.on('game:tolobby', safe(() => {
+    const { room, player } = getCtx(socket);
+    if (!room || !player || room.hostId !== player.id || room.phase === 'lobby') return;
+    if (game) game.resetToLobby(room);
+  }));
+
   socket.on('guess', safe((data) => {
     const { room, player } = getCtx(socket);
     if (!room || !player) return;
@@ -296,7 +338,7 @@ function attach(io, socket) {
     player.lastChat = now;
     emitRoom(room, 'chat', {
       from: player.id, name: player.name,
-      color: COLORS[player.color] || COLORS[0], text, t: now
+      color: COLORS[player.color] || COLORS[0], emoji: player.emoji || '👤', text, t: now
     });
   }));
 }
